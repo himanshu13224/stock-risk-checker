@@ -3,19 +3,24 @@ st.set_page_config(page_title="Stock Risk Checker", page_icon="📉", layout="wi
 st.title("📉 Stock Risk Checker")
 st.caption("Kitna gir sakta hai, kitna badh sakta hai — purane data se. By Himanshu Singh, PGDM Securities Markets, NISM.")
 POPULAR=["RELIANCE","TCS","HDFCBANK","INFY","SBIN","TATAMOTORS","ITC","LT","BHARTIARTL","MARUTI","SUNPHARMA","TITAN","ADANIENT","BAJFINANCE","HCLTECH","WIPRO","ONGC","NTPC","POWERGRID","COALINDIA"]
+st.write("Koi bhi NSE stock ka symbol likho — jaise RELIANCE, ZOMATO, SUZLON, PAYTM. Company ka naam nahi, symbol.")
 cols=st.columns(3); symbols=[]
+defaults=["RELIANCE","TCS",""]
 for i in range(3):
-    s=cols[i].selectbox(f"Stock {i+1}", ["—"]+POPULAR, index=i+1 if i<2 else 0)
-    if s!="—": symbols.append(s)
-custom=st.text_input("Ya apna NSE symbol likho (jaise ZOMATO, PAYTM)", "")
-if custom.strip(): symbols.append(custom.strip().upper())
+    s=cols[i].text_input(f"Stock {i+1} symbol", value=defaults[i], placeholder="jaise INFY").strip().upper()
+    if s: symbols.append(s)
+st.caption("Popular: " + ", ".join(POPULAR))
 years=st.slider("Kitne saal ka data?",1,10,5)
 @st.cache_data(ttl=3600)
 def fetch(sym,years):
     end=int(datetime.datetime.now().timestamp()); start=end-years*365*86400
-    url=f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}.NS?period1={start}&period2={end}&interval=1d"
-    r=requests.get(url,headers={"User-Agent":"Mozilla/5.0"},timeout=20); r.raise_for_status()
-    res=r.json()["chart"]["result"][0]
+    res=None
+    for suffix in (".NS",".BO",""):
+        url=f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}{suffix}?period1={start}&period2={end}&interval=1d"
+        r=requests.get(url,headers={"User-Agent":"Mozilla/5.0"},timeout=20)
+        if r.status_code==200 and r.json().get("chart",{}).get("result"):
+            res=r.json()["chart"]["result"][0]; break
+    if res is None: raise ValueError(sym)
     df=pd.DataFrame({"Date":pd.to_datetime(res["timestamp"],unit="s"),"Close":res["indicators"]["quote"][0]["close"]}).dropna()
     return df
 def stats(df):
