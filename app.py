@@ -83,20 +83,20 @@ div[data-testid="stAlert"] { border-radius: 16px; }
 TICKER = ("NIFTY <b class='up'>▲</b> &nbsp;·&nbsp; BANKNIFTY &nbsp;·&nbsp; INDIA VIX &nbsp;·&nbsp; "
           "RELIANCE &nbsp;·&nbsp; TCS &nbsp;·&nbsp; HDFCBANK &nbsp;·&nbsp; INFY &nbsp;·&nbsp; SBIN &nbsp;·&nbsp; "
           "TATAMOTORS &nbsp;·&nbsp; TITAN &nbsp;·&nbsp; ADANIENT &nbsp;·&nbsp; BAJFINANCE &nbsp;·&nbsp; "
-          "Kitna gir sakta hai, kitna badh sakta hai — purane data se &nbsp;·&nbsp; ")
+          "How far can it fall, how far can it rise — from past data &nbsp;·&nbsp; ")
 st.markdown(f"<div class='ticker'><span>{TICKER * 2}</span></div>", unsafe_allow_html=True)
 
 st.markdown("""
 <div class="hero">
   <div class="kicker">Risk desk · NSE / BSE</div>
   <h1>Stock <i>Risk</i> Checker</h1>
-  <p>Koi bhi stock daalo. Dekho uska return, risk, sabse badi girawat aur Sharpe —
-     3 stock ek saath compare karke. Salah nahi, sirf purana data, saaf shabdon me.</p>
+  <p>Enter any stock. See its return, risk, biggest fall and Sharpe ratio —
+     compare up to 3 stocks side by side. Not advice, just past data in plain words.</p>
   <div class="chips">
-    <span class="chip">Koi bhi NSE symbol</span>
-    <span class="chip v">3 stock compare</span>
-    <span class="chip a">Sabse badi girawat</span>
-    <span class="chip">₹100 growth graph</span>
+    <span class="chip">Any NSE symbol</span>
+    <span class="chip v">Compare 3 stocks</span>
+    <span class="chip a">Biggest fall</span>
+    <span class="chip">₹100 growth chart</span>
   </div>
 </div>
 """, unsafe_allow_html=True)
@@ -110,11 +110,11 @@ symbols = []
 defaults = ["RELIANCE", "TCS", ""]
 for i in range(3):
     s = cols[i].text_input(f"Stock {i+1} symbol", value=defaults[i],
-                           placeholder="jaise ZOMATO, SUZLON, PAYTM").strip().upper()
+                           placeholder="e.g. ZOMATO, SUZLON, PAYTM").strip().upper()
     if s:
         symbols.append(s)
 st.markdown(f"<div class='popular'>Popular: {' · '.join(POPULAR)}</div>", unsafe_allow_html=True)
-years = st.slider("Kitne saal ka data?", 1, 10, 5)
+years = st.slider("Years of data", 1, 10, 5)
 
 
 @st.cache_data(ttl=3600)
@@ -151,10 +151,10 @@ def stats(df):
 
 def risk_tag(vol, dd):
     if vol < 0.22 and dd > -0.35:
-        return "good", "Risk kam raha hai"
+        return "good", "Risk has stayed low"
     if vol < 0.35 and dd > -0.55:
-        return "mid", "Risk beech ka hai"
-    return "risky", "Risk zyada raha hai"
+        return "mid", "Risk is moderate"
+    return "risky", "Risk has been high"
 
 
 if symbols:
@@ -166,20 +166,20 @@ if symbols:
             price = df["Close"].iloc[-1]
             rows.append({
                 "Stock": sym, "Price ₹": round(price, 2),
-                "Saal ka return %": round(a * 100, 1),
+                "Yearly return %": round(a * 100, 1),
                 "Risk (volatility) %": round(v * 100, 1),
-                "Sabse badi girawat %": round(dd * 100, 1),
-                "Bure din avg %": round(w * 100, 2),
-                "Achhe din avg %": round(b * 100, 2),
+                "Biggest fall %": round(dd * 100, 1),
+                "Bad days avg %": round(w * 100, 2),
+                "Good days avg %": round(b * 100, 2),
                 "Sharpe": round(sh, 2),
             })
             cards.append((sym, price, a, v, dd, w, b, sh))
             chart[sym] = df.set_index("Date")["Close"] / df["Close"].iloc[0] * 100
         except Exception:
-            st.error(f"{sym} ka data nahi mila. Symbol check karo — company ka naam nahi, NSE symbol likho.")
+            st.error(f"{sym} data not found. Check the symbol — enter the NSE symbol, not the company name.")
 
     if cards:
-        st.subheader("Ek nazar me")
+        st.subheader("At a glance")
         ccols = st.columns(len(cards))
         for col, (sym, price, a, v, dd, w, b, sh) in zip(ccols, cards):
             cls, tag = risk_tag(v, dd)
@@ -190,24 +190,24 @@ if symbols:
               <div class="price">₹{price:,.2f}</div>
               <span class="tag {cls}">{tag}</span>
               <div class="mgrid">
-                <div class="m"><span class="lab">Saal ka return</span><b class="{ret_cls}">{a*100:+.1f}%</b></div>
+                <div class="m"><span class="lab">Yearly return</span><b class="{ret_cls}">{a*100:+.1f}%</b></div>
                 <div class="m"><span class="lab">Risk (volatility)</span><b class="amber">{v*100:.1f}%</b></div>
-                <div class="m"><span class="lab">Sabse badi girawat</span><b class="neg">{dd*100:.1f}%</b></div>
+                <div class="m"><span class="lab">Biggest fall</span><b class="neg">{dd*100:.1f}%</b></div>
                 <div class="m"><span class="lab">Sharpe</span><b class="vio">{sh:.2f}</b></div>
-                <div class="m"><span class="lab">Bure din avg</span><b class="neg">{w*100:.2f}%</b></div>
-                <div class="m"><span class="lab">Achhe din avg</span><b class="pos">+{b*100:.2f}%</b></div>
+                <div class="m"><span class="lab">Bad days avg</span><b class="neg">{w*100:.2f}%</b></div>
+                <div class="m"><span class="lab">Good days avg</span><b class="pos">+{b*100:.2f}%</b></div>
               </div>
             </div>
             """, unsafe_allow_html=True)
 
-        st.subheader("Compare karo")
+        st.subheader("Compare")
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-        st.subheader("₹100 lagaya hota to?")
+        st.subheader("What if you had invested ₹100?")
         st.line_chart(chart, color=["#2dd4bf", "#a78bfa", "#fbbf24"][:len(chart.columns)])
-        st.info("Girawat = sabse upar se sabse neeche tak ki sabse badi girna. "
-                "Volatility zyada matlab upar-neeche zyada. Sharpe zyada matlab risk ke hisaab se return behtar raha. "
-                "Ye salah nahi hai, sirf purana data hai.")
+        st.info("Biggest fall = the largest drop from a peak to a trough. "
+                "Higher volatility means bigger ups and downs. A higher Sharpe means the return was better for the risk taken. "
+                "This is not investment advice, only past data.")
 
 st.markdown("""
 <div class="foot">Made by <b>Himanshu Singh</b> · PGDM Securities Markets, NISM ·
